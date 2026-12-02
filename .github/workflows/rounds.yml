@@ -1,0 +1,46 @@
+name: rounds
+on:
+  schedule:
+    - cron: "0 6,18 * * *"
+  workflow_dispatch:
+    inputs:
+      ping:
+        description: "Only write sites/ping.txt (pipeline check)"
+        required: false
+        default: "false"
+permissions:
+  contents: write
+concurrency:
+  group: rounds
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply
+        env:
+          PING: ${{ github.event.inputs.ping }}
+        run: |
+          set -eu
+          git config user.name "auspex0"
+          git config user.email "65041221+auspex0@users.noreply.github.com"
+          if [ "${PING:-false}" = "true" ]; then
+            date -u +"%Y-%m-%dT%H:%M:%SZ" > sites/ping.txt
+            git add sites/ping.txt
+            git commit -m "Pipeline check"
+            git push
+            exit 0
+          fi
+          armed=$(tr -d '[:space:]' < _rounds/ARMED)
+          next=$(tr -d '[:space:]' < _rounds/NEXT)
+          if [ "$armed" != "yes" ]; then echo "not armed"; exit 0; fi
+          if [ ! -d "_rounds/r$next" ]; then echo "no round $next: finished"; exit 0; fi
+          cp -R "_rounds/r$next/sites/." sites/
+          if [ -f "_rounds/r$next/DELETE" ]; then
+            while IFS= read -r p; do [ -n "$p" ] && rm -f -- "$p"; done < "_rounds/r$next/DELETE"
+          fi
+          echo $((next+1)) > _rounds/NEXT
+          git add -A
+          git commit -m "Round $next"
+          git push
