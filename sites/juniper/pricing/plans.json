@@ -1,7 +1,7 @@
 {
   "plans": [
     {
-      "name": "Starter",
+      "name": "Basic",
       "blurb": "For one person and simple forms.",
       "price": 24,
       "features": [
